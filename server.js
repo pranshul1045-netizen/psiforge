@@ -61,5 +61,5 @@ http.createServer((req, res) => {
   }
   const name = url === "/" ? "index.html" : url.slice(1);
   if (!FILES.includes(name)) return send(res, 404, "Not found", "text/plain");
-  send(res, 200, fs.readFileSync(path.join(__dirname, "public", name)), TYPES[path.extname(name)]);
+    send(res, 200, fs.readFileSync(path.join(__dirname, name)), TYPES[path.extname(name)]);
 }).listen(process.env.PORT || 3000);
