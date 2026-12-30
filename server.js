@@ -12,14 +12,17 @@ Never invent prices, timelines, past clients or offers. If you don't know, ask t
 
 const FILES = ["index.html", "services.html", "about.html", "estimator.html", "contact.html", "privacy.html", "style.css", "script.js", "chat.js"];
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const DAILY_LIMIT = 300; // all visitors together; resets if the server restarts
+const DAILY_LIMIT = 100; // all visitors together; resets if the server restarts
+const DAILY_TOKENS = 2000; // input + output, all visitors
+let tokens = 0;
 let hits = {}, minute = 0, day = "", total = 0;
 
 function limited(req) {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0];
   const m = Math.floor(Date.now() / 60000), d = new Date().toDateString();
   if (m !== minute) { minute = m; hits = {}; }
-  if (d !== day) { day = d; total = 0; }
+  if (d !== day) { day = d; total = 0; tokens = 0; }
+  if (tokens >= DAILY_TOKENS) return true;
   hits[ip] = (hits[ip] || 0) + 1;
   return hits[ip] > 10 || ++total > DAILY_LIMIT;
 }
@@ -51,6 +54,7 @@ async function chat(req, res) {
   });
   if (!r.ok) { console.error(r.status, await r.text()); return send(res, 502, "{}"); }
   const data = await r.json();
+  tokens += data.usage.input_tokens + data.usage.output_tokens;
   send(res, 200, JSON.stringify({ reply: data.content.filter(b => b.type === "text").map(b => b.text).join("") }));
 }
 
@@ -61,5 +65,6 @@ http.createServer((req, res) => {
   }
   const name = url === "/" ? "index.html" : url.slice(1);
   if (!FILES.includes(name)) return send(res, 404, "Not found", "text/plain");
-    send(res, 200, fs.readFileSync(path.join(__dirname, name)), TYPES[path.extname(name)]);
+  if (!fs.existsSync(path.join(__dirname, name))) return send(res, 404, "Not found", "text/plain");
+  send(res, 200, fs.readFileSync(path.join(__dirname, name)), TYPES[path.extname(name)]);
 }).listen(process.env.PORT || 3000);
